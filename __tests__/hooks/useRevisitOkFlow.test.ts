@@ -114,4 +114,40 @@ describe('useRevisitOkFlow', () => {
     expect(evaluateOk).toHaveBeenCalledWith(10);
     expect(onDone).toHaveBeenCalled();
   });
+
+  it('duplo toque simultaneo dispara um unico fluxo', async () => {
+    svc.add.mockResolvedValue({ id: 5, url: 'u', uploadedAt: 'x' });
+    const { result, evaluateOk } = setup(baseItem);
+    act(() => result.current.addPhoto(p1));
+    await act(async () => {
+      await Promise.all([result.current.confirm(), result.current.confirm()]);
+    });
+    expect(svc.add).toHaveBeenCalledTimes(1);
+    expect(evaluateOk).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha de upload chama onUploadFailed', async () => {
+    svc.add.mockRejectedValueOnce(new Error('boom'));
+    const onDone = jest.fn();
+    const onUploadFailed = jest.fn();
+    const { result } = renderHook(() => useRevisitOkFlow(baseItem, jest.fn(), onDone, onUploadFailed));
+    act(() => result.current.addPhoto(p1));
+    await act(async () => { await result.current.confirm(); });
+    expect(onUploadFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it('conclusao e ignorada se outro item esta selecionado agora', async () => {
+    let resolvePatch: () => void = () => undefined;
+    const evaluateOk = jest.fn(() => new Promise<void>((res) => { resolvePatch = res; }));
+    const onDone = jest.fn();
+    const hook = renderHook(
+      ({ it }: { it: VisitItem }) => useRevisitOkFlow(it, evaluateOk, onDone),
+      { initialProps: { it: { ...baseItem, revisitPhotos: [{ id: 1, url: 'u' }] } } },
+    );
+    let pending: Promise<void> = Promise.resolve();
+    act(() => { pending = hook.result.current.confirm(); });
+    hook.rerender({ it: { ...baseItem, id: 99 } });
+    await act(async () => { resolvePatch(); await pending; });
+    expect(onDone).not.toHaveBeenCalled();
+  });
 });

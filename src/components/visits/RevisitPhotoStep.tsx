@@ -62,6 +62,7 @@ export const RevisitPhotoStep = memo(function RevisitPhotoStep({
         onRemoveLocal={onRemoveLocal}
         onRemoveExisting={noop}
         disabled={isSaving}
+        allowRemoveExisting={false}
       />
       {errorMessage != null && (
         <Text

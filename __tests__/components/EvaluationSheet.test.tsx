@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EvaluationSheet } from '../../src/components/visits/EvaluationSheet';
 import { visitsService } from '../../src/services/visits.service';
@@ -23,11 +23,13 @@ jest.mock('../../src/components/ui', () => {
   };
 });
 jest.mock('../../src/lib/toast', () => ({ showToast: jest.fn(), apiErrorMessage: () => 'err' }));
+const mockSheet: { onChange?: (i: number) => void; snapToIndex: jest.Mock } = { snapToIndex: jest.fn() };
 jest.mock('@gorhom/bottom-sheet', () => {
   const R = require('react');
   const { View } = require('react-native');
-  const BottomSheet = R.forwardRef(({ children }: { children: React.ReactNode }, ref: React.Ref<unknown>) => {
-    R.useImperativeHandle(ref, () => ({ snapToIndex: jest.fn(), close: jest.fn() }));
+  const BottomSheet = R.forwardRef(({ children, onChange }: { children: React.ReactNode; onChange?: (i: number) => void }, ref: React.Ref<unknown>) => {
+    mockSheet.onChange = onChange;
+    R.useImperativeHandle(ref, () => ({ snapToIndex: mockSheet.snapToIndex, close: jest.fn() }));
     return R.createElement(View, null, children);
   });
   return {
@@ -51,12 +53,14 @@ const item: VisitItem = {
 };
 
 function renderSheet(props: { isReinspection: boolean; item?: VisitItem }) {
+  const onClose = jest.fn();
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  return render(
+  const utils = render(
     <QueryClientProvider client={client}>
-      <EvaluationSheet item={props.item ?? item} visitId={1} onClose={jest.fn()} isReinspection={props.isReinspection} />
+      <EvaluationSheet item={props.item ?? item} visitId={1} onClose={onClose} isReinspection={props.isReinspection} />
     </QueryClientProvider>,
   );
+  return { ...utils, onClose };
 }
 
 describe('EvaluationSheet CONFORME', () => {
@@ -85,5 +89,32 @@ describe('EvaluationSheet CONFORME', () => {
     fireEvent.press(getAllByText('✓  CONFORME')[0]);
     expect(svc.evaluateItem).not.toHaveBeenCalled();
     expect(getByRole('button', { name: 'CONFIRMAR CONFORME' }).props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('REINSPECTION: fechar o sheet durante o salvamento e ignorado', async () => {
+    svc.evaluateItem.mockReturnValue(new Promise(() => undefined));
+    const { getAllByText, getByText, onClose } = renderSheet({
+      isReinspection: true,
+      item: { ...item, status: 'OK', revisitPhotos: [{ id: 1, url: 'u' }] },
+    });
+    fireEvent.press(getAllByText('✓  CONFORME')[0]);
+    fireEvent.press(getByText('CONFIRMAR CONFORME'));
+    await waitFor(() => expect(svc.evaluateItem).toHaveBeenCalledTimes(1));
+    mockSheet.snapToIndex.mockClear();
+    act(() => mockSheet.onChange?.(-1));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockSheet.snapToIndex).toHaveBeenCalledWith(1);
+  });
+
+  it('REINSPECTION: duplo toque em confirmar dispara um unico fluxo', async () => {
+    svc.evaluateItem.mockReturnValue(new Promise(() => undefined));
+    const { getAllByText, getByText } = renderSheet({
+      isReinspection: true,
+      item: { ...item, status: 'OK', revisitPhotos: [{ id: 1, url: 'u' }] },
+    });
+    fireEvent.press(getAllByText('✓  CONFORME')[0]);
+    fireEvent.press(getByText('CONFIRMAR CONFORME'));
+    fireEvent.press(getByText('CONFIRMAR CONFORME'));
+    await waitFor(() => expect(svc.evaluateItem).toHaveBeenCalledTimes(1));
   });
 });

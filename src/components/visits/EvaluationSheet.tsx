@@ -75,7 +75,11 @@ export const EvaluationSheet = memo(function EvaluationSheet({
     (itemId: number) => evalMutateAsync({ itemId, status: 'OK' }),
     [evalMutateAsync],
   );
-  const revisit = useRevisitOkFlow(item, evaluateOk, onClose);
+  const invalidateVisit = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.VISIT_DETAIL(visitId) }),
+    [queryClient, visitId],
+  );
+  const revisit = useRevisitOkFlow(item, evaluateOk, onClose, invalidateVisit);
   const resetRevisit = revisit.reset;
 
   useEffect(() => {
@@ -100,6 +104,10 @@ export const EvaluationSheet = memo(function EvaluationSheet({
   }, [item, isFinalized, resetEval, resetRevisit]);
 
   const handleClose = useCallback(() => {
+    if (revisit.isSavingRef.current) {
+      sheetRef.current?.snapToIndex(1);
+      return;
+    }
     if (
       sheetState === 'nc-form' &&
       item?.nonConformity == null &&
@@ -110,7 +118,7 @@ export const EvaluationSheet = memo(function EvaluationSheet({
       if (item) evalMutate({ itemId: item.id, status: null });
     }
     onClose();
-  }, [sheetState, item, ncDraft, isFinalized, evalMutate, onClose]);
+  }, [sheetState, item, ncDraft, isFinalized, evalMutate, onClose, revisit.isSavingRef]);
 
   const handleOK = useCallback(() => {
     if (!item || isEvalPending) return;

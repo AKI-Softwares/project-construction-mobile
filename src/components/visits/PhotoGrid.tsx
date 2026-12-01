@@ -16,6 +16,7 @@ interface Props {
   onRemoveLocal: (index: number) => void;
   onRemoveExisting: (id: number) => void;
   disabled?: boolean;
+  allowRemoveExisting?: boolean;
 }
 
 export function PhotoGrid({
@@ -25,6 +26,7 @@ export function PhotoGrid({
   onRemoveLocal,
   onRemoveExisting,
   disabled = false,
+  allowRemoveExisting = true,
 }: Props) {
   const { colors } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
@@ -83,7 +85,7 @@ export function PhotoGrid({
             source={{ uri: photo.url }}
             style={{ width: THUMB, height: THUMB, borderRadius: 4 }}
           />
-          {!disabled && (
+          {!disabled && allowRemoveExisting && (
             <Pressable
               onPress={() => onRemoveExisting(photo.id)}
               hitSlop={6}
