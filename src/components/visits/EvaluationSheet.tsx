@@ -11,14 +11,16 @@ import { useTheme } from '@/hooks/useTheme';
 import { showToast, apiErrorMessage } from '@/lib/toast';
 import { Button } from '@/components/ui';
 import { NCForm } from './NCForm';
+import { RevisitPhotoStep } from './RevisitPhotoStep';
 import { useEvaluateItem } from '@/hooks/useEvaluateItem';
+import { useRevisitOkFlow } from '@/hooks/useRevisitOkFlow';
 import { nonConformitiesService } from '@/services/non-conformities.service';
 import { photosService } from '@/services/photos.service';
 import { QUERY_KEYS } from '@/lib/constants';
 import type { VisitItem } from '@/types/visit.types';
 import type { NCDraft } from '@/types/nc.types';
 
-type SheetState = 'eval' | 'nc-form';
+type SheetState = 'eval' | 'nc-form' | 'ok-photos';
 
 const EMPTY_DRAFT: NCDraft = {
   description: '',
@@ -41,6 +43,7 @@ interface Props {
   visitId: number;
   onClose: () => void;
   isFinalized?: boolean;
+  isReinspection?: boolean;
 }
 
 export const EvaluationSheet = memo(function EvaluationSheet({
@@ -48,6 +51,7 @@ export const EvaluationSheet = memo(function EvaluationSheet({
   visitId,
   onClose,
   isFinalized = false,
+  isReinspection = false,
 }: Props) {
   const sheetRef = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ['45%', '85%'], []);
@@ -61,14 +65,23 @@ export const EvaluationSheet = memo(function EvaluationSheet({
 
   const {
     mutate: evalMutate,
+    mutateAsync: evalMutateAsync,
     isPending: isEvalPending,
     error: evalError,
     reset: resetEval,
   } = useEvaluateItem(visitId);
 
+  const evaluateOk = useCallback(
+    (itemId: number) => evalMutateAsync({ itemId, status: 'OK' }),
+    [evalMutateAsync],
+  );
+  const revisit = useRevisitOkFlow(item, evaluateOk, onClose);
+  const resetRevisit = revisit.reset;
+
   useEffect(() => {
     if (item) {
       resetEval();
+      resetRevisit();
       setPendingStatus(null);
       setIsSaving(false);
 
@@ -84,7 +97,7 @@ export const EvaluationSheet = memo(function EvaluationSheet({
     } else {
       sheetRef.current?.close();
     }
-  }, [item, isFinalized, resetEval]);
+  }, [item, isFinalized, resetEval, resetRevisit]);
 
   const handleClose = useCallback(() => {
     if (
@@ -101,6 +114,11 @@ export const EvaluationSheet = memo(function EvaluationSheet({
 
   const handleOK = useCallback(() => {
     if (!item || isEvalPending) return;
+    if (isReinspection) {
+      setSheetState('ok-photos');
+      sheetRef.current?.snapToIndex(1);
+      return;
+    }
     setPendingStatus('OK');
     evalMutate(
       { itemId: item.id, status: 'OK' },
@@ -109,7 +127,7 @@ export const EvaluationSheet = memo(function EvaluationSheet({
         onError: () => setPendingStatus(null),
       },
     );
-  }, [item, evalMutate, isEvalPending, onClose]);
+  }, [item, evalMutate, isEvalPending, onClose, isReinspection]);
 
   const handleNOK = useCallback(() => {
     if (!item || isEvalPending) return;
@@ -302,6 +320,19 @@ export const EvaluationSheet = memo(function EvaluationSheet({
           >
             {evalErrorMessage}
           </Text>
+        )}
+
+        {sheetState === 'ok-photos' && (
+          <RevisitPhotoStep
+            localPhotos={revisit.localPhotos}
+            existingPhotos={revisit.existingPhotos}
+            canConfirm={revisit.canConfirm}
+            isSaving={revisit.isSaving}
+            errorMessage={evalErrorMessage}
+            onAdd={revisit.addPhoto}
+            onRemoveLocal={revisit.removeLocal}
+            onConfirm={revisit.confirm}
+          />
         )}
 
         {sheetState === 'nc-form' && !isFinalized && (

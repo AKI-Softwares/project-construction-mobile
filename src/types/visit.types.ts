@@ -42,6 +42,10 @@ export interface VisitItem {
   serviceName: string;
   status: 'OK' | 'NOK' | null;
   nonConformity: NonConformity | null;
+  revisitPhotos: Photo[];
+  revisitValidation: {
+    status: 'PENDING_AI' | 'AI_APPROVED' | 'NEEDS_HUMAN' | 'HUMAN_APPROVED' | 'HUMAN_REJECTED';
+  } | null;
 }
 
 export interface Room {

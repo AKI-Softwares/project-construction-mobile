@@ -2,7 +2,7 @@ import { api } from './api';
 import type { Photo } from '@/types/visit.types';
 import type { LocalPhoto } from '@/types/nc.types';
 
-interface UploadParams {
+export interface UploadParams {
   signature: string;
   timestamp: number;
   apiKey: string;
@@ -22,7 +22,7 @@ async function getUploadParams(ncId: number): Promise<UploadParams> {
     .then((r) => r.data);
 }
 
-async function uploadToCloudinary(params: UploadParams, photo: LocalPhoto): Promise<CloudinaryUploadResult> {
+export async function uploadToCloudinary(params: UploadParams, photo: LocalPhoto): Promise<CloudinaryUploadResult> {
   const formData = new FormData();
   formData.append('file', { uri: photo.uri, name: photo.fileName ?? 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' } as unknown as Blob);
   formData.append('api_key', params.apiKey);

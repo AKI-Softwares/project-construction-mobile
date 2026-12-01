@@ -13,6 +13,8 @@ const mockItem = {
   serviceName: 'Pintura',
   status: 'OK' as const,
   nonConformity: null,
+  revisitPhotos: [],
+  revisitValidation: null,
 };
 
 function makeWrapper() {
@@ -47,7 +49,7 @@ describe('useEvaluateItem', () => {
   });
 
   it('chama evaluateItem com status null para reverter', async () => {
-    const reverted = { id: 10, serviceId: 3, serviceName: 'Pintura', status: null, nonConformity: null };
+    const reverted = { id: 10, serviceId: 3, serviceName: 'Pintura', status: null, nonConformity: null, revisitPhotos: [], revisitValidation: null };
     mockedService.evaluateItem.mockResolvedValueOnce(reverted);
     const { result } = renderHook(() => useEvaluateItem(1), { wrapper: makeWrapper() });
     await act(async () => {

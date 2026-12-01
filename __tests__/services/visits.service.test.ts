@@ -29,8 +29,8 @@ const mockVisitDetail: VisitDetail = {
       name: 'Sala',
       isComplete: false,
       items: [
-        { id: 10, serviceId: 3, serviceName: 'Pintura', status: 'NOK', nonConformity: { id: 1, description: 'Risco na parede' } },
-        { id: 11, serviceId: 4, serviceName: 'Rejunte', status: null, nonConformity: null },
+        { id: 10, serviceId: 3, serviceName: 'Pintura', status: 'NOK', nonConformity: { id: 1, description: 'Risco na parede' }, revisitPhotos: [], revisitValidation: null },
+        { id: 11, serviceId: 4, serviceName: 'Rejunte', status: null, nonConformity: null, revisitPhotos: [], revisitValidation: null },
       ],
     },
   ],
@@ -98,6 +98,8 @@ describe('visitsService', () => {
         serviceName: 'Pintura',
         status: 'OK' as const,
         nonConformity: null,
+  revisitPhotos: [],
+  revisitValidation: null,
       };
       mock.onPatch('/visits/1/items/10').reply(200, updated);
       const result = await visitsService.evaluateItem(1, 10, 'OK');
@@ -121,6 +123,8 @@ describe('visitsService', () => {
         serviceName: 'Pintura',
         status: null,
         nonConformity: null,
+  revisitPhotos: [],
+  revisitValidation: null,
       };
       mock.onPatch('/visits/1/items/10').reply(200, reverted);
       const result = await visitsService.evaluateItem(1, 10, null);

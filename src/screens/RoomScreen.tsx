@@ -171,6 +171,7 @@ export function RoomScreen({ visitId, roomId }: Props) {
         visitId={visitId}
         onClose={handleSheetClose}
         isFinalized={isFinalized}
+        isReinspection={visit.type === 'REINSPECTION'}
       />
     </View>
   );
